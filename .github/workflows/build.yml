@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v5
         with:
@@ -21,7 +23,19 @@ jobs:
 
       - name: Unpack sources
         run: |
-          if [ -f silenttown-src.zip ]; then unzip -oq silenttown-src.zip; fi
+          echo "Files in repository:"
+          git ls-files | head -n 50
+          # oldest first, so the newest upload wins
+          find . -iname '*.zip' -not -path './.git/*' | while IFS= read -r f; do
+            echo "$(git log -1 --format=%ct -- "$f") $f"
+          done | sort -n | cut -d' ' -f2- | while IFS= read -r f; do
+            echo "Unpacking $f"
+            unzip -oq "$f"
+          done
+          if [ -z "$(find . -name build.gradle)" ]; then
+            echo "::error::No build.gradle and no zip with sources. Upload silenttown-src.zip to the repository."
+            exit 1
+          fi
 
       - name: Build jar
         run: |
@@ -40,3 +54,4 @@ jobs:
         with:
           name: build-log
           path: build.log
+          if-no-files-found: ignore
